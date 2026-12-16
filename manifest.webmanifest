@@ -1,0 +1,14 @@
+{
+  "name": "古字溯源 · 文字星海",
+  "short_name": "古字溯源",
+  "description": "给古汉语学习者的古文字溯源工作台：甲骨文、金文、小篆与楷书对照，《说文解字》引文、连连看、识别测验、笔顺与学习笔记。",
+  "lang": "zh-CN",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#04060c",
+  "theme_color": "#04060c",
+  "icons": [
+    { "src": "assets/favicon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
