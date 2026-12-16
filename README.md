@@ -19,6 +19,7 @@
 - **学习笔记**：收藏生字、写普诵笔记、错题重练、今日复习（间隔回顾），支持导出 / 导入备份。
 - **纯鼠标 / 触控操作**：所有功能用鼠标点击、键盘即可完成，不请求摄像头、不加载识别模型。
 - **本地优先**：收藏、笔记、错题、自定义字都存在浏览器 localStorage 里，换设备前用「导出备份」搬走。字体（思源宋体 / 马善政毛笔楷书 / Orbitron 的子集 woff2）也已随仓库自托管，不依赖 Google Fonts，国内网络和断网都能正常显示。
+- **动效（GSAP 3.15.1，本地打包）**：进文字库时卡片错落入场、甲骨/金文/小篆字形被一道“刀口”从左到右擦出；点「造字」展开解说时其余卡片用 Flip 平滑让位；笔顺弹窗从点的那个小按钮“长”出来、收起时缩回按钮；连连看连对时两枚棋子炸开光屑、配错一起抖；测验交卷后「正 / 误」朱印逐格盖下；学习笔记顶部统计数字从 0 跳到位。只动内页，首页星盘入口保持原样；浏览器开了“减少动态效果”或动效脚本没加载时自动退回原来的静态样式，功能不受影响。
 
 ## 本地运行
 
@@ -40,7 +41,7 @@ node tools/preview-server.cjs
 3. 仓库页 → **Settings → Pages** → Build and deployment → Source 选 **Deploy from a branch** → Branch 选 `main`、目录选 `/ (root)` → **Save**。
 4. 等 1–2 分钟，访问 `https://<你的 GitHub 用户名>.github.io/guzi-shuoyuan/`。
 
-仓库根目录已经放好 `.nojekyll`，避免 GitHub Pages 的 Jekyll 处理干扰静态资源。站点本身约 3.2 MB：单页（约 105 KB）+ 字库 + 456 个 SVG 字形（1.9 MB）+ 自托管字体子集（约 760 KB）+ 笔顺数据（约 360 KB），没有后台预取。
+仓库根目录已经放好 `.nojekyll`，避免 GitHub Pages 的 Jekyll 处理干扰静态资源。站点本身约 3.4 MB：单页（约 116 KB）+ 动效库 gsap.min.js + Flip.min.js（约 97 KB）+ 字库 + 456 个 SVG 字形（1.9 MB）+ 自托管字体子集（约 760 KB）+ 笔顺数据（约 360 KB），没有后台预取。
 
 ## 推送到 GitHub
 
@@ -60,7 +61,7 @@ manifest.webmanifest       PWA 清单（可“添加到主屏幕”）
 assets/favicon.svg         站点图标
 assets/glyphs/             古文字形 SVG（甲骨文 o / 金文 j / 小篆 s）+ 清单 manifest.js
 assets/hanzi-data/         楷书笔顺数据包 hanzi-data.js（hanzi-writer-data，Arphic 许可）
-assets/vendor/             hanzi-writer.min.js（笔顺动画库，MIT）
+assets/vendor/             hanzi-writer.min.js（笔顺动画库，MIT）、gsap.min.js + Flip.min.js（GSAP 3.15.1 动效库，标准免费许可）
 assets/fonts/              自托管字体子集 woff2（Noto Serif SC / Ma Shan Zheng / Orbitron，OFL）
 assets/licenses/           第三方许可原文
 tools/
@@ -92,6 +93,7 @@ python tools/validate_data.py
 - 古文字形 SVG：抓取整理自 [Chinese Etymology 字源](https://hanziyuan.net)，仅供学习研究，**不在 MIT 许可内**；《说文解字》引文为公有领域古籍原文。
 - 楷书笔顺：笔画数据来自 [hanzi-writer-data](https://github.com/chanind/hanzi-writer-data)（Arphic Public License），动画库 [hanzi-writer](https://github.com/chanind/hanzi-writer)（MIT）。
 - 字体子集：[Noto Serif SC](https://github.com/notofonts/noto-cjk)、[Ma Shan Zheng](https://fonts.google.com/specimen/Ma+Shan+Zheng)、[Orbitron](https://fonts.google.com/specimen/Orbitron)，均为 SIL Open Font License 1.1，许可原文在 `assets/licenses/`。
+- 动效库：[GSAP](https://gsap.com) 3.15.1（核心 + Flip 插件），按 Webflow 的 [Standard "No Charge" GSAP License](https://gsap.com/standard-license/) 使用（个人与商用均免费），说明与来源见 `assets/licenses/GSAP-LICENSE.txt`。
 
 详见 [NOTICE.md](NOTICE.md)。
 

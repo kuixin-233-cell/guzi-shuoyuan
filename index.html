@@ -343,6 +343,16 @@ footer a{color:var(--text2);text-decoration:none;border-bottom:1px dashed rgba(9
   .kicker{display:none}
   .glyph-strip{grid-template-columns:repeat(2,1fr)}
 }
+/* ====== 动效（GSAP 渐进增强：脚本加载成功才给 <html> 加 .fx，否则上面的原样式照常工作） ====== */
+.carve-line{position:absolute;top:9%;bottom:9%;left:6%;width:2px;border-radius:2px;background:linear-gradient(180deg,transparent,var(--cyan),transparent);box-shadow:0 0 8px rgba(94,230,255,.9),0 0 16px rgba(94,230,255,.5);opacity:0;pointer-events:none;z-index:2}
+.card-grid.fx-busy .char-card{transition:none!important}
+/* 连连看：连对粒子 + 光环 */
+.spark{position:absolute;border-radius:50%;pointer-events:none;transform:translate(-50%,-50%);z-index:4}
+.spark-ring{position:absolute;width:86px;height:86px;margin:-43px 0 0 -43px;border:1.5px solid var(--cyan);border-radius:50%;pointer-events:none;z-index:4;box-shadow:0 0 14px rgba(94,230,255,.35)}
+.fx .tile.wrong{animation:none}
+/* 测验：朱印盖章 */
+.q-ripple{position:absolute;width:46px;height:46px;margin:-23px 0 0 -23px;border-radius:12px;border:2px solid var(--jade);pointer-events:none;opacity:0;z-index:2;box-shadow:0 0 12px rgba(105,240,180,.35)}
+.fx .qcell.ok .q-mark{animation:none}
 </style>
 </head>
 <body>
@@ -643,6 +653,9 @@ footer a{color:var(--text2);text-decoration:none;border-bottom:1px dashed rgba(9
   </div>
 </dialog>
 
+<!-- 动效库：GSAP 3.15.1 核心 + Flip 插件（标准免费许可，见 assets/licenses/GSAP-LICENSE.txt），本地引用、无外部请求 -->
+<script src="assets/vendor/gsap.min.js"></script>
+<script src="assets/vendor/Flip.min.js"></script>
 <script>
 (function(){
 "use strict";
@@ -985,6 +998,7 @@ function enterApp(){
     setTimeout(function(){e.style.display="none";},700);
     S.entered=true; save();
     startGame();
+    renderLib(true); /* 文字库卡片入场 + 字形“刻写” */
     entering=false;
   },340);
 }
@@ -995,6 +1009,7 @@ function goPage(p){
   document.querySelectorAll(".page").forEach(function(pg){pg.classList.toggle("on", pg.id==="page-"+p);});
   window.scrollTo({top:0, behavior:"smooth"});
   sfx("click");
+  if(p==="lib") renderLib(true);
   if(p==="notes") renderNotes();
 }
 $("homeBtn").addEventListener("click", function(){
@@ -1031,7 +1046,7 @@ function setCat(cat){
   curCat = cat; curPage = 1;
   var chips = document.querySelectorAll("#catBar .chip");
   chips.forEach(function(ch,i){ch.classList.toggle("on", (i===0&&cat==="all")||ch.textContent===cat);});
-  renderLib();
+  renderLib(true);
 }
 buildCats();
 var searchInput = $("searchInput"), searchDeb = null, composing = false;
@@ -1081,7 +1096,7 @@ function filteredChars(){
   if(q) scored.sort(function(a,b){ return a[0]-b[0] || a[1]-b[1]; }); /* 有搜索词时按相关度排，同分保持原序 */
   return scored.map(function(x){return x[2];});
 }
-function renderLib(){
+function renderLib(anim){
   var list = filteredChars();
   var total = list.length, pages = Math.max(1, Math.ceil(total/PAGE_SIZE));
   if(curPage>pages) curPage=pages;
@@ -1092,6 +1107,7 @@ function renderLib(){
   var start = (curPage-1)*PAGE_SIZE;
   list.slice(start, start+PAGE_SIZE).forEach(function(m){grid.appendChild(cardNode(m));});
   renderPager(pages,total);
+  if(anim) fxLibIntro(); /* 卡片入场 + 字形刻写（只在切页/翻页/切类时播；搜索输入不重播） */
 }
 function cardNode(m){
   var meta = metaOf(m.c);
@@ -1126,8 +1142,8 @@ function cardNode(m){
   card.querySelector(".edit-btn").addEventListener("click", function(){openEditor(m.c,"txt");});
   var delB = card.querySelector(".del-btn");
   if(delB) delB.addEventListener("click", function(){delCustom(m.c);});
-  card.querySelector(".card-org").addEventListener("click", function(){this.classList.toggle("open");});
-  card.querySelectorAll(".gs-edit").forEach(function(b){b.addEventListener("click", function(){ if(b.classList.contains("gs-stroke")){ openStroke(m.c); return; } openEditor(m.c, b.dataset.slot); });});
+  card.querySelector(".card-org").addEventListener("click", function(){ fxFlipExpand(this); });
+  card.querySelectorAll(".gs-edit").forEach(function(b){b.addEventListener("click", function(){ if(b.classList.contains("gs-stroke")){ openStroke(m.c, b); return; } openEditor(m.c, b.dataset.slot); });});
   return card;
 }
 function glyphSlotHTML(c, slot){
@@ -1143,7 +1159,7 @@ function renderPager(pages, total){
   pg.appendChild(el("span","pg-info","第 "+curPage+" / "+pages+" 页 · 共 "+total+" 字"));
   function btn(txt, page, dis, on){
     var b = el("button","pg-btn"+(on?" on":""), txt); b.disabled=!!dis;
-    if(!dis) b.addEventListener("click", function(){curPage=page; renderLib(); window.scrollTo({top:0,behavior:"smooth"}); sfx("click");});
+    if(!dis) b.addEventListener("click", function(){curPage=page; renderLib(true); window.scrollTo({top:0,behavior:"smooth"}); sfx("click");});
     return b;
   }
   pg.appendChild(btn("‹ 上一页", curPage-1, curPage<=1));
@@ -1207,6 +1223,7 @@ function pickTile(tile, side){
   if(sel===tile){tile.classList.remove("sel"); if(side==="anc")G.selAnc=null; else G.selMod=null; return;}
   document.querySelectorAll(".tile.sel").forEach(function(t){if((side==="anc")===t.classList.contains("anc")) t.classList.remove("sel");});
   tile.classList.add("sel");
+  fxTilePop(tile);
   sfx("click");
   if(side==="anc") G.selAnc=tile; else G.selMod=tile;
   if(G.selAnc && G.selMod) judge();
@@ -1224,6 +1241,7 @@ function judge(){
     var st = el("span","stamp animate", m.dataset.char);
     m.appendChild(st);
     a.classList.add("done"); m.classList.add("done");
+    fxBurst(a); fxBurst(m); /* 连对：两枚棋子各炸开一圈光屑 */
     setTimeout(function(){a.style.visibility="hidden"; m.style.visibility="hidden"; st.remove();}, 950);
     if(G.matched===G.total) setTimeout(gameWin, 900);
   }else{
@@ -1231,6 +1249,7 @@ function judge(){
     sfx("err");
     a.classList.add("wrong"); m.classList.add("wrong");
     a.classList.remove("sel"); m.classList.remove("sel");
+    gsShake(a, 6, .42); gsShake(m, 6, .42); /* 配错：两枚棋子一起抖 */
     setTimeout(function(){a.classList.remove("wrong"); m.classList.remove("wrong");}, 500);
   }
 }
@@ -1331,6 +1350,7 @@ function gradeQuiz(){
   sm.innerHTML='本卷：正 <b>'+ok+'</b> / '+Q.list.length+' · 正确率 <b>'+rate+'%</b> ｜ 历史累计正确率 '+hist+'%'+(ok<Q.list.length?' ｜ 答错的字已收入错题本':' ｜ 全对，漂亮');
   sm.classList.add("show");
   $("quizSubmit").disabled=true; $("quizRetry").disabled=false; $("quizNew").disabled=false;
+  fxQuizStamp(); /* 朱印逐格盖下：对的“正”盖章 + 光环，错的整格抖一下 */
   sfx(ok===Q.list.length?"win":"stamp");
 }
 function addMistake(c){
@@ -1346,12 +1366,21 @@ function renderStats(){
   var favN=Object.keys(S.favs).length;
   var dueN=Object.keys(S.favs).filter(function(c){return S.favs[c].next<=Date.now();}).length;
   var bestAll=Math.max(0,S.stats.best[6]||0,S.stats.best[8]||0,S.stats.best[12]||0);
-  var rate=S.stats.quizDone?Math.round(S.stats.quizOk/S.stats.quizDone*100)+"%":"—";
+  var hasRate=S.stats.quizDone>0;
+  var rateNum=hasRate?Math.round(S.stats.quizOk/S.stats.quizDone*100):null;
   var row=$("statsRow"); row.innerHTML="";
-  [[favN,"收藏生字",""],[dueN,"今日待复习",dueN>0?"hot":""],[bestAll||"—","配对最高分",""],[rate,"测验正确率",""]].forEach(function(d){
-    var c=el("div","stat-card "+d[2],'<div class="v">'+d[0]+'</div><div class="k">'+d[1]+'</div>');
+  [
+    {v:favN, k:"收藏生字", cls:"", dash:false, suffix:""},
+    {v:dueN, k:"今日待复习", cls:dueN>0?"hot":"", dash:false, suffix:""},
+    {v:bestAll, k:"配对最高分", cls:"", dash:!bestAll, suffix:""},
+    {v:rateNum, k:"测验正确率", cls:"", dash:!hasRate, suffix:"%"}
+  ].forEach(function(d){
+    var c=el("div","stat-card "+d.cls,'<div class="v">'+(d.dash?"—":String(d.v)+d.suffix)+'</div><div class="k">'+d.k+'</div>');
+    var vEl=c.querySelector(".v");
+    if(!d.dash){ vEl.dataset.count=d.v; if(d.suffix) vEl.dataset.suffix=d.suffix; }
     row.appendChild(c);
   });
+  fxCountUp(row); /* 数字从 0 跳到实际值 */
 }
 var RV={idx:0, revealed:false, due:[]};
 function renderReview(){
@@ -1675,12 +1704,12 @@ function ensureHzData(cb){
   });
 }
 var strokeWriter=null, strokeChar="", strokeMode="play";
-function openStroke(c){
-  strokeChar=c;
+function openStroke(c, origin){
+  strokeChar=c; strokeOrigin = origin || null;
   $("strokeTitle").textContent="楷书笔顺 · "+c;
   $("strokeTarget").innerHTML="";
   $("strokeInfo").textContent="载入笔顺数据中…";
-  var dlg=$("strokeDlg"); if(!dlg.open) dlg.showModal();
+  var dlg=$("strokeDlg"); if(!dlg.open){ dlg.showModal(); fxDlgOpen(dlg, strokeOrigin); }
   ensureHanziWriter(function(e1){
     if(e1){ $("strokeInfo").textContent="笔顺组件加载失败，请刷新页面重试"; return; }
     ensureHzData(function(e2){
@@ -1720,13 +1749,192 @@ function quizStroke(){
   $("strokeInfo").innerHTML='描红模式：在格子里按笔顺写出「'+strokeChar+'」，写完会提示，连续写错两笔给提示';
   strokeWriter.quiz({ onComplete:function(sum){ toast("描红完成 · "+strokeChar+((sum && sum.totalMistakes===0)?" · 全对":"") ); sfx("fav"); } });
 }
-$("strokeClose").addEventListener("click", function(){ $("strokeDlg").close(); });
+$("strokeClose").addEventListener("click", function(){ fxDlgClose(); });
 $("strokePlay").addEventListener("click", function(){ sfx("click"); playStroke(); });
 $("strokeQuiz").addEventListener("click", function(){ sfx("click"); quizStroke(); });
+$("strokeDlg").addEventListener("cancel", function(e){ e.preventDefault(); fxDlgClose(); }); /* Esc 兜底：也走缩回按钮的动画 */
+/* 有的浏览器（新版 Chromium/Edge）按 Esc 触发的 cancel 事件不可取消，会直接把弹窗关掉、跳过缩回动画；
+   所以在 keydown 阶段就拦下 Esc，改走同一条 fxDlgClose 动画 */
+document.addEventListener("keydown", function(e){
+  if(e.key==="Escape" && $("strokeDlg").open){ e.preventDefault(); e.stopPropagation(); fxDlgClose(); }
+}, true);
 $("strokeDlg").addEventListener("close", function(){
   if(strokeWriter){ try{strokeWriter.cancelQuiz();}catch(e){} strokeWriter=null; }
   $("strokeTarget").innerHTML="";
+  fxDlgReset();
 });
+
+/* ================= 动效（GSAP：入场刻写 / Flip / 粒子 / 朱印 / 跳字） =================
+   渐进增强：gsap 或 Flip 没加载成功时 FX=false，下面函数直接跳过，原样式照常；
+   系统开了“减少动态效果”（prefers-reduced-motion: reduce）时也不播动画。
+   入口首页（#entry / #disk）不涉及任何动效改动。 */
+var REDUCED = !!(window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches);
+var FX = !!(window.gsap && window.Flip);
+if(FX){
+  try{ gsap.registerPlugin(Flip); }catch(e){}
+  document.documentElement.classList.add("fx");
+}
+/* 清掉 GSAP 写进内联的位移属性（keyframes / yoyo 补间不支持 clearProps，要手动清；CSS 里的 .sel / :hover 位移才能重新生效） */
+function fxClearT(el){
+  if(!el || !el.style) return;
+  el.style.removeProperty("transform"); el.style.removeProperty("transform-origin");
+  el.style.removeProperty("translate"); el.style.removeProperty("rotate"); el.style.removeProperty("scale");
+}
+function gsShake(el, amp, dur){
+  if(!FX || !el || REDUCED) return;
+  gsap.killTweensOf(el);
+  var st = dur/6;
+  gsap.to(el, {keyframes:[
+    {x:-amp,duration:st},{x:amp*.8,duration:st},{x:-amp*.6,duration:st},
+    {x:amp*.4,duration:st},{x:-amp*.2,duration:st},{x:0,duration:st}
+  ], ease:"none", clearProps:"transform,transformOrigin", onComplete:function(){ fxClearT(el); }});
+}
+
+/* 01 文字库：卡片错落入场 + 字形被一道“刀口”从左到右擦出（<img> 用 clip-path，纯本地、file:// 也能跑） */
+var libIntroTL = null;
+function fxLibIntro(){
+  if(!FX || REDUCED) return;
+  var grid = $("cardGrid"); if(!grid) return;
+  var cards = Array.prototype.slice.call(grid.querySelectorAll(".char-card"));
+  if(!cards.length) return;
+  if(libIntroTL) libIntroTL.kill();
+  grid.classList.add("fx-busy");
+  Array.prototype.slice.call(grid.querySelectorAll(".carve-line")).forEach(function(l){ l.remove(); });
+  libIntroTL = gsap.timeline({onComplete:function(){ grid.classList.remove("fx-busy"); libIntroTL=null; }});
+  cards.forEach(function(card, i){
+    var imgs = Array.prototype.slice.call(card.querySelectorAll(".gs-img img"));
+    var t0 = i * 0.055;
+    libIntroTL.fromTo(card, {opacity:0, y:26}, {opacity:1, y:0, duration:.55, ease:"power2.out", clearProps:"opacity,transform,transformOrigin"}, t0);
+    imgs.forEach(function(img, si){
+      var box = img.parentNode, line = document.createElement("i");
+      line.className = "carve-line"; box.appendChild(line);
+      var at = t0 + .08 + si * .07;
+      libIntroTL.fromTo(img, {clipPath:"inset(0% 100% 0% 0%)"}, {clipPath:"inset(0% 0% 0% 0%)", duration:.85, ease:"power2.inOut", clearProps:"clipPath"}, at);
+      libIntroTL.fromTo(line, {left:"6%", opacity:0}, {left:"94%", opacity:1, duration:.85, ease:"power2.inOut"}, at);
+      libIntroTL.to(line, {opacity:0, duration:.2}, at + .8);
+      libIntroTL.call((function(l){ return function(){ l.remove(); }; })(line), null, at + 1.02);
+    });
+  });
+}
+
+/* 02 Flip：点“造字”展开/收起解说时，其余卡片用 Flip 滑到新位置，不再生硬跳一下 */
+function fxFlipExpand(org){
+  var grid = $("cardGrid");
+  if(!FX || REDUCED || !grid){ org.classList.toggle("open"); return; }
+  var cards = Array.prototype.slice.call(grid.querySelectorAll(".char-card"));
+  var others = cards.filter(function(c){ return !c.contains(org); });
+  var state = Flip.getState(others);
+  grid.classList.add("fx-busy");
+  org.classList.toggle("open");
+  Flip.from(state, {duration:.5, ease:"power3.inOut", nested:false, clearProps:"transform,transformOrigin",
+    onComplete:function(){ grid.classList.remove("fx-busy"); }});
+}
+
+/* 02 续 笔顺弹窗：从点的那个小按钮“长”出来，收起时缩回按钮里（FLIP 四步：先量首尾，再用 transform 倒放） */
+var strokeOrigin = null, strokeClosing = false;
+function fxDlgOpen(dlg, origin){
+  if(!FX || REDUCED || !origin || !origin.getBoundingClientRect) return;
+  var dr = dlg.getBoundingClientRect(), sr = origin.getBoundingClientRect();
+  if(!dr.width || !dr.height || !sr.width || !sr.height) return;
+  gsap.killTweensOf(dlg);
+  gsap.fromTo(dlg,
+    {x:(sr.left+sr.width/2)-(dr.left+dr.width/2), y:(sr.top+sr.height/2)-(dr.top+dr.height/2), scaleX:sr.width/dr.width, scaleY:sr.height/dr.height, opacity:0},
+    {x:0, y:0, scaleX:1, scaleY:1, opacity:1, duration:.5, ease:"power3.inOut", transformOrigin:"50% 50%", clearProps:"transform,opacity,transformOrigin"});
+}
+function fxDlgClose(){
+  var dlg = $("strokeDlg");
+  if(!dlg.open || strokeClosing) return;
+  if(!FX || REDUCED || !strokeOrigin || !strokeOrigin.isConnected){ dlg.close(); return; }
+  var sr = strokeOrigin.getBoundingClientRect();
+  if(!sr.width || sr.bottom < 0 || sr.top > innerHeight){ dlg.close(); return; }
+  strokeClosing = true;
+  gsap.killTweensOf(dlg);
+  gsap.set(dlg, {clearProps:"transform,opacity,transformOrigin"}); /* 以弹窗自然位置为起点，连点关闭也不会算歪 */
+  var dr = dlg.getBoundingClientRect();
+  gsap.to(dlg, {
+    x:(sr.left+sr.width/2)-(dr.left+dr.width/2), y:(sr.top+sr.height/2)-(dr.top+dr.height/2),
+    scaleX:sr.width/dr.width, scaleY:sr.height/dr.height, opacity:0,
+    duration:.38, ease:"power3.inOut", transformOrigin:"50% 50%",
+    onComplete:function(){ strokeClosing=false; gsap.set(dlg,{clearProps:"transform,opacity,transformOrigin"}); if(dlg.open) dlg.close(); }
+  });
+}
+function fxDlgReset(){
+  var dlg = $("strokeDlg");
+  strokeClosing=false; strokeOrigin=null;
+  if(FX && dlg){ gsap.killTweensOf(dlg); gsap.set(dlg,{clearProps:"transform,opacity,transformOrigin"}); }
+}
+
+/* 03 连连看：点选轻弹、连对两枚棋子各炸开一圈光屑 + 光环、配错抖动 */
+function fxTilePop(tile){
+  if(!FX || REDUCED || !tile) return;
+  gsap.killTweensOf(tile);
+  gsap.fromTo(tile, {scale:1, y:-3}, {scale:1.07, y:-3, duration:.15, yoyo:true, repeat:1, ease:"power2.out", clearProps:"transform,transformOrigin", onComplete:function(){ fxClearT(tile); }});
+}
+function fxBurst(tile){
+  if(!FX || REDUCED || !tile) return;
+  var board = $("board"); if(!board) return;
+  var br = board.getBoundingClientRect(), r = tile.getBoundingClientRect();
+  var cx = r.left - br.left + r.width/2, cy = r.top - br.top + r.height/2;
+  var colors = ["#5ee6ff", "#ffc76b", "#ffffff", "#9fe9ff"];
+  for(var i=0;i<16;i++){
+    var dot = document.createElement("i"); dot.className = "spark";
+    var sz = 5 + Math.random()*5, col = colors[i % 4];
+    dot.style.cssText = "left:" + cx + "px;top:" + cy + "px;width:" + sz + "px;height:" + sz + "px;background:" + col + ";box-shadow:0 0 12px " + col;
+    board.appendChild(dot);
+    var ang = Math.random()*Math.PI*2, dist = 44 + Math.random()*56, dur = .6 + Math.random()*.45;
+    gsap.to(dot, {x:Math.cos(ang)*dist, y:Math.sin(ang)*dist, scale:.45, rotation:Math.random()*180, duration:dur, ease:"power2.out", onComplete:(function(d){ return function(){ d.remove(); }; })(dot)});
+    gsap.to(dot, {opacity:0, duration:dur, ease:"power2.in"});
+  }
+  var ring = document.createElement("i"); ring.className = "spark-ring";
+  ring.style.cssText = "left:" + cx + "px;top:" + cy + "px";
+  board.appendChild(ring);
+  gsap.fromTo(ring, {scale:.2, opacity:.95}, {scale:2.0, opacity:0, duration:.7, ease:"power2.out", onComplete:function(){ ring.remove(); }});
+}
+
+/* 04 测验：交卷后“正/误”像盖朱印一样逐格压下，对的带一圈光环，错的整格抖一下 */
+function fxQuizStamp(){
+  if(!FX || REDUCED) return;
+  var cells = Array.prototype.slice.call(document.querySelectorAll("#quizGrid .qcell"));
+  cells.forEach(function(cell, i){
+    var mark = cell.querySelector(".q-mark"); if(!mark) return;
+    var d = .06 + Math.min(i, 12) * .07;
+    gsap.killTweensOf(cell); gsap.killTweensOf(mark);
+    if(cell.classList.contains("ok")){
+      var cr = cell.getBoundingClientRect(), mr = mark.getBoundingClientRect();
+      gsap.set(mark, {opacity:0, scale:2.6, rotation:-18, y:-8});
+      var tl = gsap.timeline({delay:d});
+      tl.to(mark, {opacity:1, scale:1, rotation:0, y:0, duration:.34, ease:"power4.out"})
+        .to(mark, {scale:1.08, duration:.08, yoyo:true, repeat:1, ease:"power1.inOut"})
+        .call(function(){ gsap.set(mark, {clearProps:"transform,opacity,transformOrigin"}); });
+      var ring = document.createElement("i"); ring.className = "q-ripple";
+      ring.style.left = (mr.left - cr.left + mr.width/2) + "px";
+      ring.style.top  = (mr.top - cr.top + mr.height/2) + "px";
+      cell.appendChild(ring);
+      tl.fromTo(ring, {scale:.3, opacity:.8}, {scale:2.2, opacity:0, duration:.6, ease:"power2.out", onComplete:function(){ ring.remove(); }}, .12);
+      tl.call(function(){ gsShake(cell, 2.5, .22); }, null, .03);
+    }else if(cell.classList.contains("no")){
+      gsap.set(mark, {opacity:0, scale:1.8, rotation:8});
+      gsap.to(mark, {opacity:1, scale:1, rotation:0, duration:.3, delay:d, ease:"power3.out", clearProps:"transform,opacity,transformOrigin"});
+      gsap.delayedCall(d, function(){ gsShake(cell, 7, .42); });
+    }
+  });
+}
+
+/* 05 数字跳字：学习笔记顶部四张统计卡从 0 跳到位 */
+var statTweens = [];
+function fxCountUp(row){
+  statTweens.forEach(function(t){ t.kill(); }); statTweens = [];
+  if(!FX || REDUCED || !row) return;
+  Array.prototype.slice.call(row.querySelectorAll(".stat-card .v[data-count]")).forEach(function(v, i){
+    var target = parseInt(v.dataset.count, 10) || 0, suf = v.dataset.suffix || "";
+    if(target <= 0){ v.textContent = "0" + suf; return; }
+    v.textContent = "0" + suf;
+    var o = {v:0};
+    statTweens.push(gsap.to(o, {v:target, duration:1.15, delay:.08 + i*.1, ease:"power2.out",
+      onUpdate:function(){ v.textContent = Math.round(o.v) + suf; },
+      onComplete:function(){ v.textContent = target + suf; }}));
+  });
+}
 
 /* ================= 启动 ================= */
 renderLib();

@@ -1,0 +1,16 @@
+GSAP 3.15.1 (gsap.min.js, Flip.min.js)
+Source: https://cdn.jsdelivr.net/npm/gsap@3.15.1/dist/ (https://gsap.com)
+License: Standard "No Charge" GSAP License — https://gsap.com/standard-license/
+Effective date: April 30, 2025 (last modified May 30, 2025). Copyright (c) 2025, Webflow.
+(The header comment inside gsap.min.js / Flip.min.js reads "Copyright 2026, GreenSock".)
+
+Summary (unofficial; the full text at the URL above governs):
+- GSAP, including all plugins that were formerly "members-only" (Flip, DrawSVG, ScrollTrigger, SplitText, etc.),
+  is free to use in personal and commercial projects under the Standard License.
+- "Permitted Uses": implementation/use of GSAP Products on any website, web application, or digital interface.
+- Restrictions: no use in tools that let users build visual animations without code in a way that competes with
+  Webflow's visual animation builder ("Prohibited Uses" / "Competitive Products"); no reverse engineering to build
+  such products; do not remove proprietary notices or branding from GSAP Products.
+- All intellectual property in GSAP Products remains with Webflow.
+
+The minified files in this folder keep their original license header comments.
